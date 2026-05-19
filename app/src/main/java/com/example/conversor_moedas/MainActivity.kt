@@ -37,6 +37,16 @@ class MainActivity : AppCompatActivity() {
         atualizarValores()
     }
 
+    override fun onResume(){
+        super.onResume()
+        atualizarValores()
+    }
+
+    override fun onStart(){
+        super.onResume()
+        atualizarValores()
+    }
+
     fun atualizarValores() {
 
         realText.text = conversorMoedas.formatarValor(Usuario.valorReal, Moedas.BRL)

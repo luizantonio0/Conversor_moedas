@@ -109,58 +109,66 @@ class Conversor : AppCompatActivity() {
         if (deUpper == paraUpper) return quantidade
 
         return when {
-            // Casos Diretos que a API responde nativamente
+            // Cases directly supported by the API
             deUpper == "USD" && paraUpper == "BRL" -> {
-                val dados = client.fetchExchangeRates("USD-BRL") ?: return 0.0
+                val dados = client.fetchExchangeRates("USD-BRL")
                 val preco = dados["USDBRL"]?.bid?.toDoubleOrNull() ?: 0.0
                 quantidade * preco
             }
 
             deUpper == "BTC" && paraUpper == "BRL" -> {
-                val dados = client.fetchExchangeRates("BTC-BRL") ?: return 0.0
+                val dados = client.fetchExchangeRates("BTC-BRL")
                 val preco = dados["BTCBRL"]?.bid?.toDoubleOrNull() ?: 0.0
                 quantidade * preco
             }
 
             deUpper == "BRL" && paraUpper == "USD" -> {
-                // Como a API traz USD-BRL (Preço do dólar em reais), dividimos 1 pelo preço do dólar
-                val dados = client.fetchExchangeRates("USD-BRL") ?: return 0.0
+                val dados = client.fetchExchangeRates("USD-BRL")
                 val precoDolarEmBrl = dados["USDBRL"]?.bid?.toDoubleOrNull() ?: 0.0
                 if (precoDolarEmBrl > 0) quantidade / precoDolarEmBrl else 0.0
             }
 
-            // Caso Cruzado: BTC -> USD (Não existe par direto na API, usa o BRL como ponte)
-            deUpper == "BTC" && paraUpper == "USD" -> {
-                // Buscamos ambos em uma única chamada de API (separados por vírgula)
-                val dados = client.fetchExchangeRates("BTC-BRL,USD-BRL") ?: return 0.0
+            deUpper == "BRL" && paraUpper == "BTC" -> {
+                val dados = client.fetchExchangeRates("BTC-BRL")
+                val precoBtcEmBrl = dados["BTCBRL"]?.bid?.toDoubleOrNull() ?: 0.0
+                if (precoBtcEmBrl > 0) quantidade / precoBtcEmBrl else 0.0
+            }
 
+            // Crossed Cases (using BRL as bridge)
+            deUpper == "BTC" && paraUpper == "USD" -> {
+                val dados = client.fetchExchangeRates("BTC-BRL,USD-BRL")
                 val precoBtcEmBrl = dados["BTCBRL"]?.bid?.toDoubleOrNull() ?: 0.0
                 val precoUsdEmBrl = dados["USDBRL"]?.bid?.toDoubleOrNull() ?: 0.0
-
                 if (precoUsdEmBrl > 0.0) {
-                    // Aplica a fórmula que vimos antes
-                    val taxaConversao = precoBtcEmBrl / precoUsdEmBrl
-                    quantidade * taxaConversao
-                } else {
-                    0.0
-                }
+                    (precoBtcEmBrl / precoUsdEmBrl) * quantidade
+                } else 0.0
+            }
+
+            deUpper == "USD" && paraUpper == "BTC" -> {
+                val dados = client.fetchExchangeRates("BTC-BRL,USD-BRL")
+                val precoBtcEmBrl = dados["BTCBRL"]?.bid?.toDoubleOrNull() ?: 0.0
+                val precoUsdEmBrl = dados["USDBRL"]?.bid?.toDoubleOrNull() ?: 0.0
+                if (precoBtcEmBrl > 0.0) {
+                    (precoUsdEmBrl / precoBtcEmBrl) * quantidade
+                } else 0.0
             }
 
             else -> {
-                println("Combinação de moedas não suportada de forma direta ou cruzada.")
+                println("Currency combination not supported: $deUpper to $paraUpper")
                 0.0
             }
         }
     }
 
+    fun voltar(view: View){
+        finish()
+    }
+
 
     fun converter(view: View) {
 
-        valor = inputValue.text.toString().toDouble()
+        valor = inputValue.text.toString().toDoubleOrNull() ?: 0.0
 
-        if (moedaOrigem == Moedas.BRL && valor < Usuario.valorReal) return
-        if (moedaOrigem == Moedas.USD && valor < Usuario.valorDolar) return
-        if (moedaOrigem == Moedas.BTC && valor < Usuario.valorBtc) return
 
         CoroutineScope(Dispatchers.Main).launch {
             progressBar.visibility = View.VISIBLE
@@ -170,7 +178,7 @@ class Conversor : AppCompatActivity() {
             progressBar.visibility = View.GONE
 
             Usuario.venderMoeda(valor, moedaOrigem)
-            Usuario.comprarMoeda(valor, moedaDestino)
+            Usuario.comprarMoeda(valorDestino, moedaDestino)
 
             outputValue.text = "Resultado: " + conversor.formatarValor(valorDestino, moedaDestino)
 
